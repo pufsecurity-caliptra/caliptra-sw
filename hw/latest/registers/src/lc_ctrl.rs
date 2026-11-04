@@ -14,7 +14,7 @@ pub struct LcCtrl {
     _priv: (),
 }
 impl LcCtrl {
-    pub const PTR: *mut u32 = 0x70000400 as *mut u32;
+    pub const PTR: *mut u32 = 0x70001000 as *mut u32;
     /// # Safety
     ///
     /// Caller must ensure that all concurrent use of this
