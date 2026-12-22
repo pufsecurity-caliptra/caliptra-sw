@@ -51,6 +51,7 @@ const I3C_TARGET_MAPPING: (usize, usize) = (1, 2);
 const MCI_MAPPING: (usize, usize) = (1, 3);
 const OTP_MAPPING: (usize, usize) = (1, 4);
 const PUFRT_BRAM_MAPPING: (usize, usize) = (2, 0);
+const PUFS_FPGA_WRAPPER_MAPPING: (usize, usize) = (2, 1);
 
 // Default flash size: 16MB each, initialized to 0xFF
 const DEFAULT_FLASH_SIZE: usize = 16 * 1024 * 1024;
@@ -173,11 +174,13 @@ const I3C_WRITE_FIFO_SIZE: u16 = 128;
 
 pub struct Wrapper {
     pub ptr: *mut u32,
+    pub pufs_ptr: *mut u32,
 }
 
 impl Wrapper {
     pub fn regs(&self) -> &mut WrapperRegs {
         unsafe { &mut *(self.ptr as *mut WrapperRegs) }
+        unsafe { &mut *(self.pufs_ptr as *mut WrapperRegs) }
     }
     pub fn fifo_regs(&self) -> &mut FifoRegs {
         unsafe { &mut *(self.ptr.offset(0x1000 / 4) as *mut FifoRegs) }
@@ -1917,6 +1920,9 @@ impl HwModel for ModelFpgaSubsystem {
             ptr: devs[FPGA_WRAPPER_MAPPING.0]
                 .map_mapping(FPGA_WRAPPER_MAPPING.1)
                 .map_err(fmt_uio_error)? as *mut u32,
+            pufs_ptr: devs[PUFS_FPGA_WRAPPER_MAPPING.0]
+                .map_mapping(PUFS_FPGA_WRAPPER_MAPPING.1)
+                .map_err(fmt_uio_error)? as *mut u32,
         });
         let caliptra_rom_backdoor = devs[CALIPTRA_ROM_MAPPING.0]
             .map_mapping(CALIPTRA_ROM_MAPPING.1)
@@ -2810,6 +2816,7 @@ impl Drop for ModelFpgaSubsystem {
 
         // Unmap UIO memory space so that the file lock is released
         self.unmap_mapping(self.wrapper.ptr, FPGA_WRAPPER_MAPPING);
+        self.unmap_mapping(self.wrapper.pufs_ptr, PUFS_FPGA_WRAPPER_MAPPING);
         self.unmap_mapping(self.caliptra_rom_backdoor as *mut u32, CALIPTRA_ROM_MAPPING);
         self.unmap_mapping(self.mcu_rom_backdoor as *mut u32, MCU_ROM_MAPPING);
         self.unmap_mapping(self.otp_mem_backdoor as *mut u32, OTP_RAM_MAPPING);
