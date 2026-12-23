@@ -179,7 +179,6 @@ pub struct Wrapper {
 
 impl Wrapper {
     pub fn regs(&self) -> &mut WrapperRegs {
-        unsafe { &mut *(self.ptr as *mut WrapperRegs) }
         unsafe { &mut *(self.pufs_ptr as *mut WrapperRegs) }
     }
     pub fn fifo_regs(&self) -> &mut FifoRegs {
