@@ -7,7 +7,7 @@ use crate::api_types::{DeviceLifecycle, Fuses};
 use crate::bmc::Bmc;
 use crate::fpga_regs::{
     Control, FifoData, FifoRegs, FifoStatus, FlashControl, FlashCtrlRegs, FlashOpStatus,
-    ItrngFifoStatus, SpareI3cControlSts, WrapperRegs,
+    ItrngFifoStatus, McuConfig, SpareI3cControlSts, WrapperRegs,
 };
 use crate::keys::{DEFAULT_LIFECYCLE_RAW_TOKENS, DEFAULT_MANUF_DEBUG_UNLOCK_RAW_TOKEN};
 use crate::mcu_boot_status::McuBootMilestones;
@@ -565,12 +565,28 @@ impl ModelFpgaSubsystem {
 
         // Use PUFrt Block RAM backdoor to reset OTP
         self.reset_pufrt_otp_bram();
+
+        // Program OTP with the subsystem out of reset but the MCI boot
+        // sequencer parked at BOOT_BREAKPOINT (MCU and Caliptra still in reset).
+        self.set_mci_boot_seq_brkpoint(true);
+        self.set_subsystem_reset(false);
+        // The first OTP/LCC init uses the previous OTP RAM contents; if those fail
+        // init the sequencer stays in BOOT_OTP_FC. Program OTP either way.
+        if let Err(e) = self.wait_for_mci_boot_breakpoint(Duration::from_secs(1)) {
+            println!("Note: {e}; programming OTP anyway");
+        }
+
         // Declaring this vec! gets LLVM to emit a memcpy. Otherwise, writes
         // to the FPGA block RAM fail with a SIGBUS fault.
         let zeroed_otp = vec![0u8; OTP_SIZE];
         self.otp_slice().copy_from_slice(&zeroed_otp);
         self.init_otp_with_lc_override(Some(&security_state), lc_state)
             .expect("Failed to initialize OTP");
+
+        // Cold-cycle with the breakpoint cleared: OTP/LCC re-initialise from the
+        // new image and the sequencer continues straight to MCU boot.
+        self.set_subsystem_reset(true);
+        self.set_mci_boot_seq_brkpoint(false);
 
         println!("Clearing fifo");
         self.clear_logs();
@@ -604,7 +620,7 @@ impl ModelFpgaSubsystem {
 
     pub fn set_mci_boot_seq_brkpoint(&mut self, enable: bool) {
         self.wrapper.regs().mcu_config.modify(
-            crate::fpga_regs::McuConfig::CptraSsMciBootSeqBrkpointI.val(enable as u32)
+            McuConfig::CptraSsMciBootSeqBrkpointI.val(enable as u32)
         );
     }
 
@@ -621,10 +637,6 @@ impl ModelFpgaSubsystem {
             }
             std::thread::sleep(Duration::from_micros(10));
         }
-    }
-
-    pub fn mci_bootfsm_go(&mut self) {
-        self.mci().bootfsm_go().write(|w| w.go(true));
     }
 
     pub fn set_subsystem_reset(&mut self, reset: bool) {
