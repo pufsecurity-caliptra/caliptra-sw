@@ -602,6 +602,31 @@ impl ModelFpgaSubsystem {
         self.set_subsystem_reset(false);
     }
 
+    pub fn set_mci_boot_seq_brkpoint(&mut self, enable: bool) {
+        self.wrapper.regs().mcu_config.modify(
+            crate::fpga_regs::McuConfig::CptraSsMciBootSeqBrkpointI.val(enable as u32)
+        );
+    }
+
+    pub fn wait_for_mci_boot_breakpoint(&mut self, timeout: Duration) -> Result<(), String> {
+        const BOOT_BREAKPOINT: u32 = 0x4;
+        let start = std::time::Instant::now();
+        loop {
+            let st = self.mci().hw_flow_status().read().boot_fsm();
+            if st == BOOT_BREAKPOINT {
+                return Ok(());
+            }
+            if start.elapsed() > timeout {
+                return Err(format!("MCI boot FSM stuck in state {st:#x}"));
+            }
+            std::thread::sleep(Duration::from_micros(10));
+        }
+    }
+
+    pub fn mci_bootfsm_go(&mut self) {
+        self.mci().bootfsm_go().write(|w| w.go(true));
+    }
+
     pub fn set_subsystem_reset(&mut self, reset: bool) {
         if reset {
             self.mmio.disable();
