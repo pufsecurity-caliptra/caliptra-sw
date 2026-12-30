@@ -568,7 +568,9 @@ impl ModelFpgaSubsystem {
 
         // Program OTP with the subsystem out of reset but the MCI boot
         // sequencer parked at BOOT_BREAKPOINT (MCU and Caliptra still in reset).
+        self.set_subsystem_reset(false);
         self.set_mci_boot_seq_brkpoint(true);
+        self.set_subsystem_reset(true);
         self.set_subsystem_reset(false);
         // The first OTP/LCC init uses the previous OTP RAM contents; if those fail
         // init the sequencer stays in BOOT_OTP_FC. Program OTP either way.
@@ -585,8 +587,8 @@ impl ModelFpgaSubsystem {
 
         // Cold-cycle with the breakpoint cleared: OTP/LCC re-initialise from the
         // new image and the sequencer continues straight to MCU boot.
-        self.set_subsystem_reset(true);
         self.set_mci_boot_seq_brkpoint(false);
+        self.set_subsystem_reset(true);
 
         println!("Clearing fifo");
         self.clear_logs();
