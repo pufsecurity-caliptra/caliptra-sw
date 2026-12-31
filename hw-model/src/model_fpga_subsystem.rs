@@ -571,17 +571,8 @@ impl ModelFpgaSubsystem {
         self.set_subsystem_reset(false);
         self.set_mci_boot_seq_brkpoint(true);
         self.set_subsystem_reset(true);
-        self.set_subsystem_reset(false);
-        // XXX
-        // Add more debug
         self.set_axi_user(DEFAULT_AXI_PAUSER);
-        for (name, p) in [("A401", self.wrapper.ptr), ("A402", self.wrapper.pufs_ptr)] {
-            let rd = |off: usize| unsafe { p.add(off / 4).read_volatile() };
-            eprintln!("{name}: magic={:08x} control={:08x} mcu_config={:08x}",
-                      rd(0x0), rd(0x8), rd(0x11c));
-        }
-        std::thread::sleep(Duration::from_millis(200));
-        panic!("stop before MCI read");
+        self.set_subsystem_reset(false);
         // The first OTP/LCC init uses the previous OTP RAM contents; if those fail
         // init the sequencer stays in BOOT_OTP_FC. Program OTP either way.
         if let Err(e) = self.wait_for_mci_boot_breakpoint(Duration::from_secs(1)) {
